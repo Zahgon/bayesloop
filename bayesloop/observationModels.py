@@ -44,16 +44,7 @@ class ObservationModel:
         Returns:
             ndarray: Discretized pdf (with same shape as grid)
         """
-        # if self.multipyLikelihoods == True, multi-dimensional data is processed one dimension at a time;
-        # likelihoods are then multiplied
-        if len(dataSegment.shape) == 2 and self.multiplyLikelihoods:
-            return np.prod(np.array([self.processedPdf(grid, d) for d in dataSegment.T]), axis=0)
-
-        # check for missing data
-        if np.isnan(dataSegment).any():
-            return np.ones_like(grid[0])  # grid of ones does not alter the current prior distribution
-
-        return self.pdf(grid, dataSegment)
+        pass
 
 
 class NumPy(ObservationModel):
@@ -140,7 +131,7 @@ class NumPy(ObservationModel):
         Returns:
             ndarray: Discretized pdf (with same shape as grid)
         """
-        return self.function(dataSegment[0], *grid)
+        pass
 
 
 class SciPy(ObservationModel):
@@ -255,18 +246,7 @@ class SciPy(ObservationModel):
         Returns:
             ndarray: Discretized pdf (with same shape as grid)
         """
-        # create dictionary from list
-        freeParameterDict = {key: value for key, value in zip(self.parameterNames, grid)}
-
-        # merge free/fixed parameter dictionaries
-        parameterDict = freeParameterDict.copy()
-        parameterDict.update(self.fixedParameterDict)
-
-        # scipy.stats differentiates between 'pdf' and 'pmf' for continuous and discrete variables, respectively
-        if self.isContinuous:
-            return self.rv.pdf(dataSegment[0], **parameterDict)
-        else:
-            return self.rv.pmf(dataSegment[0], **parameterDict)
+        pass
 
 
 class SymPy(ObservationModel):
@@ -388,7 +368,7 @@ class SymPy(ObservationModel):
         Returns:
             ndarray: Discretized pdf (with same shape as grid)
         """
-        return self.density(dataSegment[0], *grid)
+        pass
 
 
 class Bernoulli(ObservationModel):
@@ -427,16 +407,7 @@ class Bernoulli(ObservationModel):
         Returns:
             ndarray: Discretized Bernoulli pdf (with same shape as grid)
         """
-        temp = grid[0][:]  # make copy of parameter grid
-        temp[temp > 1.] = 0.  # p < 1
-        temp[temp < 0.] = 0.  # p > 0
-
-        if dataSegment[0]:
-            pass  # pdf = p
-        else:
-            temp = 1. - temp  # pdf = 1 - p
-
-        return temp
+        pass
 
     def estimateParameterValues(self, name, rawData):
         """
@@ -450,18 +421,13 @@ class Bernoulli(ObservationModel):
         Returns:
             list: Regularly spaced parameter values for the specified parameter.
         """
-
-        if name == self.parameterNames[0]:
-            # The parameter of the Bernoulli model is naturally constrained to the [0, 1] interval
-            return cint(0, 1, 1000)
-        else:
-            raise ConfigurationError('Bernoulli model does not contain a parameter "{}".'.format(name))
+        pass
 
     def jeffreys(self, x):
         """
         Jeffreys prior for Bernoulli model.
         """
-        return 1./np.sqrt(x*(1.-x))
+        pass
 
 
 class Poisson(ObservationModel):
@@ -499,7 +465,7 @@ class Poisson(ObservationModel):
         Returns:
             ndarray: Discretized Poisson pdf (with same shape as grid)
         """
-        return (grid[0] ** dataSegment[0]) * (np.exp(-grid[0])) / (np.math.factorial(dataSegment[0]))
+        pass
 
     def estimateParameterValues(self, name, rawData):
         """
@@ -513,17 +479,13 @@ class Poisson(ObservationModel):
         Returns:
             list: parameter boundaries.
         """
-        if name == self.parameterNames[0]:
-            # lower is boundary is zero by definition, upper boundary is chosen as 1.25*(largest observation)
-            return oint(0, 1.25*np.nanmax(np.ravel(rawData)), 1000)
-        else:
-            raise ConfigurationError('Poisson model does not contain a parameter "{}".'.format(name))
+        pass
 
     def jeffreys(self, x):
         """
         Jeffreys prior for Poisson model.
         """
-        return np.sqrt(1. / x)
+        pass
 
 
 class Gaussian(ObservationModel):
@@ -563,8 +525,7 @@ class Gaussian(ObservationModel):
         Returns:
             ndarray: Discretized Normal pdf (with same shape as grid).
         """
-        return np.exp(
-            -((dataSegment[0] - grid[0]) ** 2.) / (2. * grid[1] ** 2.) - .5 * np.log(2. * np.pi * grid[1] ** 2.))
+        pass
 
     def estimateParameterValues(self, name, rawData):
         """
@@ -578,21 +539,13 @@ class Gaussian(ObservationModel):
         Returns:
             list: parameter boundaries.
         """
-        mean = np.nanmean(np.ravel(rawData))
-        std = np.nanstd(np.ravel(rawData))
-
-        if name == self.parameterNames[0]:
-            return cint(mean-2*std, mean+2*std, 200)
-        elif name == self.parameterNames[1]:
-            return oint(0, 2 * std, 200)
-        else:
-            raise ConfigurationError('Gaussian model does not contain a parameter "{}".'.format(name))
+        pass
 
     def jeffreys(self, mu, sigma):
         """
         Jeffreys prior for Gaussian model.
         """
-        return 1./sigma**2.
+        pass
 
 
 class Laplace(ObservationModel):
@@ -632,7 +585,7 @@ class Laplace(ObservationModel):
         Returns:
             ndarray: Discretized Normal pdf (with same shape as grid).
         """
-        return np.exp(-np.abs(dataSegment[0] - grid[0])/grid[1])/(2.*grid[1])
+        pass
 
     def estimateParameterValues(self, name, rawData):
         """
@@ -646,21 +599,13 @@ class Laplace(ObservationModel):
         Returns:
             list: parameter boundaries.
         """
-        mean = np.nanmean(np.ravel(rawData))
-        std = np.nanstd(np.ravel(rawData))
-
-        if name == self.parameterNames[0]:
-            return cint(mean-2*std, mean+2*std, 200)
-        elif name == self.parameterNames[1]:
-            return oint(0, np.sqrt(2) * std, 200)
-        else:
-            raise ConfigurationError('Gaussian model does not contain a parameter "{}".'.format(name))
+        pass
 
     def jeffreys(self, mu, scale):
         """
         Jeffreys prior for the Laplace model.
         """
-        return 1./scale**2.
+        pass
 
 
 class GaussianMean(ObservationModel):
@@ -702,8 +647,7 @@ class GaussianMean(ObservationModel):
         Returns:
             ndarray: Discretized Normal pdf (with same shape as grid).
         """
-        return np.exp(-((dataSegment[0, 0] - grid[0]) ** 2.) / (2. * dataSegment[0, 1] ** 2.) -
-                      .5 * np.log(2. * np.pi * dataSegment[0, 1] ** 2.))
+        pass
 
     def estimateParameterValues(self, name, rawData):
         """
@@ -717,15 +661,7 @@ class GaussianMean(ObservationModel):
         Returns:
             list: parameter boundaries.
         """
-        observations = np.array([d[0] for d in rawData])
-        min = np.nanmin(observations)
-        max = np.nanmax(observations)
-        delta = max - min
-
-        if name == self.parameterNames[0]:
-            return oint(min-delta, max+delta, 1000)
-        else:
-            raise ConfigurationError('Gaussian mean model does not contain a parameter "{}".'.format(name))
+        pass
 
 
 class WhiteNoise(ObservationModel):
@@ -764,7 +700,7 @@ class WhiteNoise(ObservationModel):
         Returns:
             ndarray: Discretized pdf (with same shape as grid).
         """
-        return np.exp(-(dataSegment[0] ** 2.) / (2. * grid[0] ** 2.) - .5 * np.log(2. * np.pi * grid[0] ** 2.))
+        pass
 
     def estimateParameterValues(self, name, rawData):
         """
@@ -778,18 +714,13 @@ class WhiteNoise(ObservationModel):
         Returns:
             list: parameter boundaries.
         """
-        std = np.nanstd(np.ravel(rawData))
-
-        if name == self.parameterNames[0]:
-            return oint(0, 2 * std, 1000)
-        else:
-            raise ConfigurationError('White noise model does not contain a parameter "{}".'.format(name))
+        pass
 
     def jeffreys(self, sigma):
         """
         Jeffreys prior for Gaussian model.
         """
-        return 1. / sigma
+        pass
 
 
 class AR1(ObservationModel):
@@ -827,8 +758,7 @@ class AR1(ObservationModel):
         Returns:
             ndarray: Discretized pdf (for data point d_t, given d_(t-1) and parameters).
         """
-        return np.exp(-((dataSegment[1] - grid[0] * dataSegment[0]) ** 2.) / (2. * grid[1] ** 2.) - .5 * np.log(
-            2. * np.pi * grid[1] ** 2.))
+        pass
 
     def estimateParameterValues(self, name, rawData):
         """
@@ -842,14 +772,7 @@ class AR1(ObservationModel):
         Returns:
             list: parameter boundaries.
         """
-        std = np.nanstd(np.ravel(rawData))
-
-        if name == self.parameterNames[0]:
-            return oint(-1, 1, 200)
-        elif name == self.parameterNames[1]:
-            return oint(0, 2 * std, 200)
-        else:
-            raise ConfigurationError('AR1 model does not contain a parameter "{}".'.format(name))
+        pass
 
 
 class ScaledAR1(ObservationModel):
@@ -889,11 +812,7 @@ class ScaledAR1(ObservationModel):
         Returns:
             ndarray: Discretized pdf (for data point d_t, given d_(t-1) and parameters).
         """
-        r = grid[0]
-        s = grid[1]
-        sScaled = s*np.sqrt(1 - r**2.)
-        return np.exp(-((dataSegment[1] - r * dataSegment[0]) ** 2.) / (2. * sScaled ** 2.) - .5 * np.log(
-            2. * np.pi * sScaled ** 2.))
+        pass
 
     def estimateParameterValues(self, name, rawData):
         """
@@ -907,11 +826,4 @@ class ScaledAR1(ObservationModel):
         Returns:
             list: parameter boundaries.
         """
-        std = np.nanstd(np.ravel(rawData))
-
-        if name == self.parameterNames[0]:
-            return oint(-1, 1, 200)
-        elif name == self.parameterNames[1]:
-            return oint(0, 2 * std, 200)
-        else:
-            raise ConfigurationError('AR1 model does not contain a parameter "{}".'.format(name))
+        pass

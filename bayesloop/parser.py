@@ -137,35 +137,7 @@ class Parser:
         Returns:
             Derived Parameter instance
         """
-        # cases like "3*3*2" are split into "(3*3)*2"
-        if len(parsedString) > 3:
-            while len(parsedString) > 3:
-                if parsedString[0] in self.functions:
-                    parsedString = [parsedString[:2]] + parsedString[2:]
-                else:
-                    parsedString = [parsedString[:3]] + parsedString[3:]
-
-        result = []
-        for e in parsedString:
-            if isinstance(e, list):
-                # unary minus: "-4" --> "(-1)*4"
-                if len(e) == 2 and e[0] == '-':
-                    e = ['-1', '*', e[1]]
-
-                # unary plus: "+4" --> "1*4"
-                elif len(e) == 2 and e[0] == '+':
-                    e = ['1', '*', e[1]]
-
-                # numpy function
-                elif len(e) == 2 and isinstance(e[0], str):
-                    e = [e[0], 'func', e[1]]
-
-                # recursion
-                result.append(self._evaluate(e))
-            else:
-                result.append(e)
-        result = self._operation(result[1], result[0], result[2])
-        return result
+        pass
 
     def _convert(self, string):
         """
@@ -178,15 +150,7 @@ class Parser:
         Returns:
             Parameter instance, function or float
         """
-        if string in self.names:
-            param = [p for p in self.parameters if p.name == string][0]
-            return param.copy()
-        elif isinstance(string, str) and (string in dir(np)) and callable(getattr(np, string)):
-            return getattr(np, string)
-        elif isinstance(string, str) and (string in dir(sp)) and callable(getattr(sp, string)):
-            return getattr(sp, string)
-        else:
-            return float(string)
+        pass
 
     def _operation(self, symbol, a, b):
         """
@@ -200,58 +164,7 @@ class Parser:
         Returns:
             Derived Parameter/HyperParameter instance, or number
         """
-        if isinstance(a, str):
-            a = self._convert(a)
-        if isinstance(b, str):
-            b = self._convert(b)
-
-        # time operation
-        if symbol == '@':
-            if (type(a) == Parameter or (type(a) == HyperParameter and len(a.prob.shape) == 2)) and \
-                    not (type(b) == Parameter or type(b) == HyperParameter):
-                timeIndex = list(a.study.formattedTimestamps).index(b)
-                a.prob = a.prob[timeIndex]
-                a.time = b
-                return a
-
-        # numpy function
-        if symbol == 'func':
-            return a(b)
-
-        # arithmetic operation
-        elif symbol in self.arith.keys():
-            # only perform arithmetic operations on parameters if timestamp is defined by "@" operator or
-            # global time "t=..."
-            if type(a) == Parameter and a.name != '_derived' and a.time is None:
-                raise ConfigurationError('No timestamp defined for parameter "{}"'.format(a.name))
-            if type(b) == Parameter and b.name != '_derived' and b.time is None:
-                raise ConfigurationError('No timestamp defined for parameter "{}"'.format(b.name))
-
-            # check if hyper-parameters from OnlineStudy instances have a defined time step
-            if type(a) == HyperParameter and len(a.prob.shape) == 2 and a.time is None:
-                raise ConfigurationError('No timestamp defined for hyper-parameter "{}"'.format(a.name))
-            if type(b) == HyperParameter and len(b.prob.shape) == 2 and b.time is None:
-                raise ConfigurationError('No timestamp defined for hyper-parameter "{}"'.format(b.name))
-
-            # compute compound distribution of two (hyper-)parameters
-            if (type(a) == Parameter and type(b) == Parameter and (not (a.study is b.study) or
-                                                                       (a.study is None and b.study is None) or
-                                                                       (a.name == b.name and not (a.time == b.time)))) or \
-                    (type(a) == HyperParameter and type(b) == HyperParameter and (not (a.study is b.study) or
-                                                                                      (a.study is None and b.study is None))) or \
-                    ((type(a) == HyperParameter) and (type(b) == Parameter) or
-                             (type(b) == HyperParameter) and (type(a) == Parameter)):
-
-                valueTuples = np.array(np.meshgrid(a, b)).T.reshape(-1, 2)
-                values = self.arith[symbol](valueTuples[:, 0], valueTuples[:, 1])
-
-                prob = np.prod(np.array(np.meshgrid(a.prob, b.prob)).T.reshape(-1, 2), axis=1)
-                prob /= np.sum(prob)
-                return Parameter(values, prob, name='_derived')  # derived objects are always "parameters"
-
-            # apply operator directly if compound distribution is not needed
-            else:
-                return self.arith[symbol](a, b)
+        pass
 
     def __call__(self, query, t=None, silent=False):
         self.parameters = []

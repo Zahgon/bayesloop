@@ -57,10 +57,10 @@ class Static(TransitionModel):
         Returns:
             ndarray: Prior parameter distribution for subsequent time step
         """
-        return posterior
+        pass
 
     def computeBackwardPrior(self, posterior, t):
-        return self.computeForwardPrior(posterior, t - 1)
+        pass
 
 
 class GaussianRandomWalk(TransitionModel):
@@ -104,18 +104,10 @@ class GaussianRandomWalk(TransitionModel):
         Returns:
             ndarray: Prior parameter distribution for subsequent time step
         """
-        axisToTransform = self.study.observationModel.parameterNames.index(self.selectedParameter)
-        normedSigma = self.hyperParameterValues[0]/self.latticeConstant[axisToTransform]
-        
-        if normedSigma > 0.:
-            newPrior = gaussian_filter1d(posterior, normedSigma, axis=axisToTransform)
-        else:
-            newPrior = posterior.copy()
-        
-        return newPrior
+        pass
 
     def computeBackwardPrior(self, posterior, t):
-        return self.computeForwardPrior(posterior, t - 1)
+        pass
 
 
 class AlphaStableRandomWalk(TransitionModel):
@@ -166,32 +158,10 @@ class AlphaStableRandomWalk(TransitionModel):
         Returns:
             ndarray: Prior parameter distribution for subsequent time step
         """
-
-        # if hyper-parameter values have changed, a new convolution kernel needs to be created
-        if not self.kernelParameters == self.hyperParameterValues:
-            normedC = []
-            for lc in self.latticeConstant:
-                normedC.append(self.hyperParameterValues[0] / lc)
-            alpha = [self.hyperParameterValues[1]] * len(normedC)
-
-            axisToTransform = self.study.observationModel.parameterNames.index(self.selectedParameter)
-            selectedC = normedC[axisToTransform]
-            normedC = [0.]*len(normedC)
-            normedC[axisToTransform] = selectedC
-
-            self.kernel = self.createKernel(normedC[0], alpha[0], 0)
-            for i, (a, c) in enumerate(zip(alpha[1:], normedC[1:])):
-                self.kernel *= self.createKernel(c, a, i+1)
-
-            self.kernel = self.kernel.T
-            self.kernelParameters = deepcopy(self.hyperParameterValues)
-
-        newPrior = self.convolve(posterior)
-        newPrior /= np.sum(newPrior)
-        return newPrior
+        pass
 
     def computeBackwardPrior(self, posterior, t):
-        return self.computeForwardPrior(posterior, t - 1)
+        pass
 
     def createKernel(self, c, alpha, axis):
         """
@@ -205,34 +175,7 @@ class AlphaStableRandomWalk(TransitionModel):
         Returns:
             ndarray: kernel
         """
-        gs = self.study.gridSize
-        if len(gs) == 2:
-            if axis == 1:
-                l1 = gs[1]
-                l2 = gs[0]
-            elif axis == 0:
-                l1 = gs[0]
-                l2 = gs[1]
-            else:
-                raise ConfigurationError('Transformation axis must either be 0 or 1.')
-        elif len(gs) == 1:
-            l1 = gs[0]
-            l2 = 0
-            axis = 0
-        else:
-            raise ConfigurationError('Parameter grid must either be 1- or 2-dimensional.')
-
-        kernel_fft = np.exp(-np.abs(c*np.linspace(0, np.pi, int(3*l1/2+1)))**alpha)
-        kernel = np.fft.irfft(kernel_fft)
-        kernel = np.roll(kernel, int(3*l1/2-1))
-
-        if len(gs) == 2:
-            kernel = np.array([kernel]*(3*l2))
-
-        if axis == 1:
-            return kernel.T
-        elif axis == 0:
-            return kernel
+        pass
 
     def convolve(self, distribution):
         """
@@ -244,20 +187,7 @@ class AlphaStableRandomWalk(TransitionModel):
         Returns:
             ndarray: convolution
         """
-        gs = np.array(self.study.gridSize)
-        padded_distribution = np.zeros(3*np.array(gs))
-        if len(gs) == 2:
-            padded_distribution[gs[0]:2*gs[0], gs[1]:2*gs[1]] = distribution
-        elif len(gs) == 1:
-            padded_distribution[gs[0]:2*gs[0]] = distribution
-
-        padded_convolution = fftconvolve(padded_distribution, self.kernel, mode='same')
-        if len(gs) == 2:
-            convolution = padded_convolution[gs[0]:2*gs[0], gs[1]:2*gs[1]]
-        elif len(gs) == 1:
-            convolution = padded_convolution[gs[0]:2*gs[0]]
-
-        return convolution
+        pass
 
 
 class ChangePoint(TransitionModel):
@@ -297,24 +227,10 @@ class ChangePoint(TransitionModel):
         Returns:
             ndarray: Prior parameter distribution for subsequent time step
         """
-        if t == self.hyperParameterValues[0]:
-            # check if custom prior is used by observation model
-            if hasattr(self.study.observationModel.prior, '__call__'):
-                prior = self.study.observationModel.prior(*self.study.grid)
-            elif isinstance(self.study.observationModel.prior, np.ndarray):
-                prior = deepcopy(self.study.observationModel.prior)
-            else:
-                prior = np.ones(self.study.gridSize)  # flat prior
-
-            # normalize prior (necessary in case an improper prior is used)
-            prior /= np.sum(prior)
-            prior *= np.prod(self.study.latticeConstant)
-            return prior
-        else:
-            return posterior
+        pass
 
     def computeBackwardPrior(self, posterior, t):
-        return self.computeForwardPrior(posterior, t - 1)
+        pass
 
 
 class Independent(TransitionModel):
@@ -347,20 +263,10 @@ class Independent(TransitionModel):
         Returns:
             ndarray: Prior parameter distribution for subsequent time step
         """
-        # check if custom prior is used by observation model
-        if hasattr(self.study.observationModel.prior, '__call__'):
-            prior = self.study.observationModel.prior(*self.study.grid)
-        elif isinstance(self.study.observationModel.prior, np.ndarray):
-            prior = deepcopy(self.study.observationModel.prior)
-        else:
-            prior = np.ones(self.study.gridSize)  # flat prior
-
-        # normalize prior (necessary in case an improper prior is used)
-        prior /= np.sum(prior)
-        return prior
+        pass
 
     def computeBackwardPrior(self, posterior, t):
-        return self.computeForwardPrior(posterior, t - 1)
+        pass
 
 
 class RegimeSwitch(TransitionModel):
@@ -402,17 +308,10 @@ class RegimeSwitch(TransitionModel):
         Returns:
             ndarray: Prior parameter distribution for subsequent time step
         """
-        newPrior = posterior.copy()
-        limit = (10.**self.hyperParameterValues[0])*np.prod(self.latticeConstant)  # convert prob. density to prob.
-        newPrior[newPrior < limit] = limit
-
-        # transformation above violates proper normalization; re-normalization needed
-        newPrior /= np.sum(newPrior)
-
-        return newPrior
+        pass
 
     def computeBackwardPrior(self, posterior, t):
-        return self.computeForwardPrior(posterior, t - 1)
+        pass
 
 
 class NotEqual(TransitionModel):
@@ -458,20 +357,10 @@ class NotEqual(TransitionModel):
         Returns:
             ndarray: Prior parameter distribution for subsequent time step
         """
-        newPrior = posterior.copy()
-        limit = (10**self.hyperParameterValues[0])*np.prod(self.latticeConstant)  # convert prob. density to prob.
-
-        newPrior = np.amax(newPrior) - newPrior
-        newPrior /= np.sum(newPrior)
-        newPrior[newPrior < limit] = limit
-
-        # transformation above violates proper normalization; re-normalization needed
-        newPrior /= np.sum(newPrior)
-
-        return newPrior
+        pass
 
     def computeBackwardPrior(self, posterior, t):
-        return self.computeForwardPrior(posterior, t - 1)
+        pass
 
 
 class Deterministic(TransitionModel):
@@ -556,54 +445,11 @@ class Deterministic(TransitionModel):
         Returns:
             ndarray: Prior parameter distribution for subsequent time step
         """
-        # determine grid axis along which to shift the distribution
-        axisToTransform = self.study.observationModel.parameterNames.index(self.selectedParameter)
-
-        # compute offset to shift parameter grid
-        params = {name: value for (name, value) in zip(self.hyperParameterNames, self.hyperParameterValues)}
-        ftp1 = self.function(t + 1 - self.tOffset, **params)
-        ft = self.function(t-self.tOffset, **params)
-        d = ftp1-ft
-
-        # normalize offset with respect to lattice constant of parameter grid
-        d /= self.latticeConstant[axisToTransform]
-
-        # build list for all axes of parameter grid (setting only the selected axis to a non-zero value)
-        dAll = [0] * len(self.latticeConstant)
-        dAll[axisToTransform] = d
-
-        # shift interpolated version of distribution
-        newPrior = shift(posterior, dAll, order=3, mode='nearest')
-
-        # transformation above may violate proper normalization; re-normalization needed
-        newPrior /= np.sum(newPrior)
-
-        return newPrior
+        pass
 
     def computeBackwardPrior(self, posterior, t):
         # determine grid axis along which to shift the distribution
-        axisToTransform = self.study.observationModel.parameterNames.index(self.selectedParameter)
-
-        # compute offset to shift parameter grid
-        params = {name: value for (name, value) in zip(self.hyperParameterNames, self.hyperParameterValues)}
-        ftm1 = self.function(t - 1 - self.tOffset, **params)
-        ft = self.function(t - self.tOffset, **params)
-        d = ftm1 - ft
-
-        # normalize offset with respect to lattice constant of parameter grid
-        d /= self.latticeConstant[axisToTransform]
-
-        # build list for all axes of parameter grid (setting only the selected axis to a non-zero value)
-        dAll = [0] * len(self.latticeConstant)
-        dAll[axisToTransform] = d
-
-        # shift interpolated version of distribution
-        newPrior = shift(posterior, dAll, order=3, mode='nearest')
-
-        # transformation above may violate proper normalization; re-normalization needed
-        newPrior /= np.sum(newPrior)
-
-        return newPrior
+        pass
 
 
 class CombinedTransitionModel(TransitionModel):
@@ -640,26 +486,10 @@ class CombinedTransitionModel(TransitionModel):
         Returns:
             ndarray: Prior parameter distribution for subsequent time step
         """
-        newPrior = posterior.copy()
-
-        for m in self.models:
-            m.latticeConstant = self.latticeConstant  # latticeConstant needs to be propagated to sub-models
-            m.study = self.study  # study needs to be propagated to sub-models
-            m.tOffset = self.tOffset
-            newPrior = m.computeForwardPrior(newPrior, t)
-
-        return newPrior
+        pass
 
     def computeBackwardPrior(self, posterior, t):
-        newPrior = posterior.copy()
-
-        for m in self.models:
-            m.latticeConstant = self.latticeConstant
-            m.study = self.study
-            m.tOffset = self.tOffset
-            newPrior = m.computeBackwardPrior(newPrior, t)
-
-        return newPrior
+        pass
 
 
 class SerialTransitionModel(TransitionModel):
@@ -764,26 +594,11 @@ class SerialTransitionModel(TransitionModel):
         Returns:
             ndarray: Prior parameter distribution for subsequent time step
         """
-        # the index of the model to choose at time t is given by the number of break times <= t
-        modelIndex = np.sum(np.array(self.hyperParameterValues) <= t)
-
-        self.models[modelIndex].latticeConstant = self.latticeConstant  # latticeConstant needs to be propagated
-        self.models[modelIndex].study = self.study  # study needs to be propagated
-        self.models[modelIndex].tOffset = self.hyperParameterValues[modelIndex-1] if modelIndex > 0 else 0
-        newPrior = self.models[modelIndex].computeForwardPrior(posterior, t)
-        newPrior = self._forwardChangePointCheck(newPrior, t)
-        return newPrior
+        pass
 
     def computeBackwardPrior(self, posterior, t):
         # the index of the model to choose at time t is given by the number of break times <= t
-        modelIndex = np.sum(np.array(self.hyperParameterValues) <= t-1)
-
-        self.models[modelIndex].latticeConstant = self.latticeConstant  # latticeConstant needs to be propagated
-        self.models[modelIndex].study = self.study  # study needs to be propagated
-        self.models[modelIndex].tOffset = self.hyperParameterValues[modelIndex-1] if modelIndex > 0 else 0
-        newPrior = self.models[modelIndex].computeBackwardPrior(posterior, t)
-        newPrior = self._backwardChangePointCheck(newPrior, t)
-        return newPrior
+        pass
 
     def _forwardChangePointCheck(self, posterior, t):
         """
@@ -798,24 +613,10 @@ class SerialTransitionModel(TransitionModel):
         Returns:
             ndarray: Prior parameter distribution for subsequent time step
         """
-        if t in np.array(self.hyperParameterValues)[self.changePointMask]:
-            # check if custom prior is used by observation model
-            if hasattr(self.study.observationModel.prior, '__call__'):
-                prior = self.study.observationModel.prior(*self.study.grid)
-            elif isinstance(self.study.observationModel.prior, np.ndarray):
-                prior = deepcopy(self.study.observationModel.prior)
-            else:
-                prior = np.ones(self.study.gridSize)  # flat prior
-
-            # normalize prior (necessary in case an improper prior is used)
-            prior /= np.sum(prior)
-            prior *= np.prod(self.study.latticeConstant)
-            return prior
-        else:
-            return posterior
+        pass
 
     def _backwardChangePointCheck(self, posterior, t):
-        return self._forwardChangePointCheck(posterior, t - 1)
+        pass
 
 
 class BreakPoint(TransitionModel):
@@ -880,32 +681,11 @@ class BivariateRandomWalk(TransitionModel):
         Returns:
             ndarray: Prior parameter distribution for subsequent time step
         """
-
-        # if hyper-parameter values have changed, a new convolution kernel needs to be created
-        if not self.kernelParameters == self.hyperParameterValues:
-            normedSigma1 = self.hyperParameterValues[0] / self.latticeConstant[0]
-            normedSigma2 = self.hyperParameterValues[1] / self.latticeConstant[1]
-
-            self.kernel = self.createKernel(normedSigma1, normedSigma2, self.hyperParameterValues[2])
-            self.kernelParameters = deepcopy(self.hyperParameterValues)
-
-        newPrior = convolve2d(posterior, self.kernel, mode='same')
-        newPrior /= np.sum(newPrior)
-        return newPrior
+        pass
 
     def computeBackwardPrior(self, posterior, t):
-        return self.computeForwardPrior(posterior, t - 1)
+        pass
 
     @staticmethod
     def createKernel(sigma1, sigma2, rho):
-        rv = multivariate_normal(cov=[[sigma1 ** 2., rho * sigma1 * sigma2],
-                                      [rho * sigma1 * sigma2, sigma2 ** 2.]])
-
-        x = np.arange(-3 * np.ceil(sigma1), 3 * np.ceil(sigma1) + 1)
-        y = np.arange(-3 * np.ceil(sigma2), 3 * np.ceil(sigma2) + 1)
-
-        xv, yv = np.meshgrid(x, y, sparse=False, indexing='ij')
-
-        kernel = rv.pdf(np.array([xv, yv]).T).T
-        kernel /= np.sum(kernel)
-        return kernel
+        pass
