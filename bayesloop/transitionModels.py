@@ -1,4 +1,3 @@
-#!/usr/bin/env python
 """
 Transition models refer to stochastic or deterministic models that describe how the time-varying parameter values of a
 given time series model change from one time step to another. The transition model can thus be compared to the state
@@ -7,18 +6,19 @@ possible states, a transformation is defined that alters the distribution of the
 according to the transition model. This altered distribution is subsequently used as a prior distribution in the next
 time step.
 """
-
 from __future__ import division, print_function
-import numpy as np
-from scipy.signal import fftconvolve
-from scipy.signal import convolve2d
-from scipy.ndimage.filters import gaussian_filter1d
-from scipy.ndimage.interpolation import shift
-from scipy.stats import multivariate_normal
-from collections.abc import Iterable
-from copy import deepcopy
-from .exceptions import ConfigurationError, PostProcessingError
-
+try:
+    import numpy as np
+    from scipy.signal import fftconvolve
+    from scipy.signal import convolve2d
+    from scipy.ndimage.filters import gaussian_filter1d
+    from scipy.ndimage.interpolation import shift
+    from scipy.stats import multivariate_normal
+    from collections.abc import Iterable
+    from copy import deepcopy
+    from .exceptions import ConfigurationError, PostProcessingError
+except Exception:
+    pass
 try:
     from inspect import getargspec
 except ImportError:
@@ -30,38 +30,22 @@ class TransitionModel:
     identify transition models as such.
     """
 
-
 class Static(TransitionModel):
     """
     Constant parameters over time. This trivial model assumes no change of parameter values over time.
     """
+
     def __init__(self):
-        self.study = None
-        self.latticeConstant = None
-        self.hyperParameterNames = []
-        self.hyperParameterValues = []
-        self.prior = None
-        self.tOffset = 0  # is set to the time of the last Breakpoint by SerialTransition model
+        pass
 
     def __str__(self):
-        return 'Static/constant parameter values'
+        pass
 
     def computeForwardPrior(self, posterior, t):
-        """
-        Compute new prior from old posterior (moving forwards in time).
-
-        Args:
-            posterior(ndarray): Parameter distribution from current time step
-            t(int): integer time step
-
-        Returns:
-            ndarray: Prior parameter distribution for subsequent time step
-        """
         pass
 
     def computeBackwardPrior(self, posterior, t):
         pass
-
 
 class GaussianRandomWalk(TransitionModel):
     """
@@ -75,40 +59,18 @@ class GaussianRandomWalk(TransitionModel):
         prior: hyper-prior distribution that may be passed as a(lambda) function, as a SymPy random variable, or
             directly as a Numpy array with probability values for each hyper-parameter value
     """
+
     def __init__(self, name='sigma', value=None, target=None, prior=None):
-        if isinstance(value, (list, tuple)):  # Online study expects Numpy array of values
-            value = np.array(value)
-
-        self.study = None
-        self.latticeConstant = None
-        self.hyperParameterNames = [name]
-        self.hyperParameterValues = [value]
-        self.prior = prior
-        self.selectedParameter = target
-        self.tOffset = 0  # is set to the time of the last Breakpoint by SerialTransition model
-
-        if target is None:
-            raise ConfigurationError('No parameter set for transition model "GaussianRandomWalk"')
+        pass
 
     def __str__(self):
-        return 'Gaussian random walk'
+        pass
 
     def computeForwardPrior(self, posterior, t):
-        """
-        Compute new prior from old posterior (moving forwards in time).
-
-        Args:
-            posterior(ndarray): Parameter distribution from current time step
-            t(int): integer time step
-
-        Returns:
-            ndarray: Prior parameter distribution for subsequent time step
-        """
         pass
 
     def computeBackwardPrior(self, posterior, t):
         pass
-
 
 class AlphaStableRandomWalk(TransitionModel):
     """
@@ -125,70 +87,24 @@ class AlphaStableRandomWalk(TransitionModel):
         prior: list of two hyper-prior distributions, where each may be passed as a(lambda) function, as a SymPy random
             variable, or directly as a Numpy array with probability values for each hyper-parameter value
     """
+
     def __init__(self, name1='c', value1=None, name2='alpha', value2=None, target=None, prior=(None, None)):
-        if isinstance(value1, (list, tuple)):
-            value1 = np.array(value1)
-        if isinstance(value2, (list, tuple)):
-            value2 = np.array(value2)
-
-        self.study = None
-        self.latticeConstant = None
-        self.hyperParameterNames = [name1, name2]
-        self.hyperParameterValues = [value1, value2]
-        self.prior = prior
-        self.selectedParameter = target
-        self.kernel = None
-        self.kernelParameters = None
-        self.tOffset = 0  # is set to the time of the last Breakpoint by SerialTransition model
-
-        if target is None:
-            raise ConfigurationError('No parameter set for transition model "AlphaStableRandomWalk"')
+        pass
 
     def __str__(self):
-        return 'Alpha-stable random walk'
+        pass
 
     def computeForwardPrior(self, posterior, t):
-        """
-        Compute new prior from old posterior (moving forwards in time).
-
-        Args:
-            posterior(ndarray): Parameter distribution from current time step
-            t(int): integer time step
-
-        Returns:
-            ndarray: Prior parameter distribution for subsequent time step
-        """
         pass
 
     def computeBackwardPrior(self, posterior, t):
         pass
 
     def createKernel(self, c, alpha, axis):
-        """
-        Create alpha-stable distribution on a grid as a kernel for convolution.
-
-        Args:
-            c(float): Scale parameter.
-            alpha(float): Tail parameter (alpha = 1: Cauchy, alpha = 2: Gauss)
-            axis(int): Axis along which the distribution is defined, for 2D-Kernels
-
-        Returns:
-            ndarray: kernel
-        """
         pass
 
     def convolve(self, distribution):
-        """
-        Convolves distribution with alpha-stable kernel.
-
-        Args:
-            distribution(ndarray): Discrete probability distribution to convolve.
-
-        Returns:
-            ndarray: convolution
-        """
         pass
-
 
 class ChangePoint(TransitionModel):
     """
@@ -202,36 +118,18 @@ class ChangePoint(TransitionModel):
         prior: hyper-prior distribution that may be passed as a(lambda) function, as a SymPy random variable, or
             directly as a Numpy array with probability values for each hyper-parameter value
     """
-    def __init__(self, name='tChange', value=None, prior=None):
-        if isinstance(value, (list, tuple)):
-            value = np.array(value)
 
-        self.study = None
-        self.latticeConstant = None
-        self.hyperParameterNames = [name]
-        self.hyperParameterValues = [value]
-        self.prior = prior
-        self.tOffset = 0  # is set to the time of the last Breakpoint by SerialTransition model
+    def __init__(self, name='tChange', value=None, prior=None):
+        pass
 
     def __str__(self):
-        return 'Change-point'
+        pass
 
     def computeForwardPrior(self, posterior, t):
-        """
-        Compute new prior from old posterior (moving forwards in time).
-
-        Args:
-            posterior(ndarray): Parameter distribution from current time step
-            t(int): integer time step
-
-        Returns:
-            ndarray: Prior parameter distribution for subsequent time step
-        """
         pass
 
     def computeBackwardPrior(self, posterior, t):
         pass
-
 
 class Independent(TransitionModel):
     """
@@ -241,33 +139,18 @@ class Independent(TransitionModel):
     Note:
         Mostly used with an instance of OnlineStudy.
     """
+
     def __init__(self):
-        self.study = None
-        self.latticeConstant = None
-        self.hyperParameterNames = []
-        self.hyperParameterValues = []
-        self.prior = None
-        self.tOffset = 0  # is set to the time of the last Breakpoint by SerialTransition model
+        pass
 
     def __str__(self):
-        return 'Independent observations model'
+        pass
 
     def computeForwardPrior(self, posterior, t):
-        """
-        Compute new prior from old posterior (moving forwards in time).
-
-        Args:
-            posterior(ndarray): Parameter distribution from current time step
-            t(int): integer time step
-
-        Returns:
-            ndarray: Prior parameter distribution for subsequent time step
-        """
         pass
 
     def computeBackwardPrior(self, posterior, t):
         pass
-
 
 class RegimeSwitch(TransitionModel):
     """
@@ -283,36 +166,18 @@ class RegimeSwitch(TransitionModel):
         prior: hyper-prior distribution that may be passed as a(lambda) function, as a SymPy random variable, or
             directly as a Numpy array with probability values for each hyper-parameter value
     """
-    def __init__(self, name='log10pMin', value=None, prior=None):
-        if isinstance(value, (list, tuple)):
-            value = np.array(value)
 
-        self.study = None
-        self.latticeConstant = None
-        self.hyperParameterNames = [name]
-        self.hyperParameterValues = [value]
-        self.prior = prior
-        self.tOffset = 0  # is set to the time of the last Breakpoint by SerialTransition model
+    def __init__(self, name='log10pMin', value=None, prior=None):
+        pass
 
     def __str__(self):
-        return 'Regime-switching model'
+        pass
 
     def computeForwardPrior(self, posterior, t):
-        """
-        Compute new prior from old posterior (moving forwards in time).
-
-        Parameters:
-            posterior(ndarray): Parameter distribution from current time step
-            t(int): integer time step
-
-        Returns:
-            ndarray: Prior parameter distribution for subsequent time step
-        """
         pass
 
     def computeBackwardPrior(self, posterior, t):
         pass
-
 
 class NotEqual(TransitionModel):
     """
@@ -332,36 +197,18 @@ class NotEqual(TransitionModel):
     Note:
         Mostly used with an instance of OnlineStudy.
     """
-    def __init__(self, name='log10pMin', value=None, prior=None):
-        if isinstance(value, (list, tuple)):
-            value = np.array(value)
 
-        self.study = None
-        self.latticeConstant = None
-        self.hyperParameterNames = [name]
-        self.hyperParameterValues = [value]
-        self.prior = prior
-        self.tOffset = 0  # is set to the time of the last Breakpoint by SerialTransition model
+    def __init__(self, name='log10pMin', value=None, prior=None):
+        pass
 
     def __str__(self):
-        return 'Not-Equal model'
+        pass
 
     def computeForwardPrior(self, posterior, t):
-        """
-        Compute new prior from old posterior (moving forwards in time).
-
-        Parameters:
-            posterior(ndarray): Parameter distribution from current time step
-            t(int): integer time step
-
-        Returns:
-            ndarray: Prior parameter distribution for subsequent time step
-        """
         pass
 
     def computeBackwardPrior(self, posterior, t):
         pass
-
 
 class Deterministic(TransitionModel):
     """
@@ -389,68 +236,18 @@ class Deterministic(TransitionModel):
         S.setObservationModel(bl.om.WhiteNoise('std', bl.oint(0, 3, 1000)))
         S.setTransitionModel(bl.tm.Deterministic(quadratic, target='signal'))
     """
+
     def __init__(self, function=None, target=None, prior=None):
-        self.study = None
-        self.latticeConstant = None
-        self.function = function
-        self.selectedParameter = target
-        self.tOffset = 0  # is set to the time of the last Breakpoint by SerialTransition model
-
-        if target is None:
-            raise ConfigurationError('No parameter set for transition model "Deterministic"')
-
-        # create ordered dictionary of hyper-parameters from keyword-arguments of function
-        argspec = getargspec(self.function)
-
-        # only keyword arguments are allowed
-        if not len(argspec.args) == len(argspec.defaults)+1:
-            raise ConfigurationError('Function to define deterministic transition model can only contain one '
-                                     'non-keyword argument (time; first argument) and keyword-arguments '
-                                     '(hyper-parameters) with default values.')
-
-        # define hyper-parameters of transition model
-        self.hyperParameterNames = []
-        self.hyperParameterValues = []
-        for arg, default in zip(argspec.args[1:], argspec.defaults):
-            if isinstance(default, (list, tuple)):
-                default = np.array(default)
-            self.hyperParameterNames.append(arg)
-            self.hyperParameterValues.append(default)
-
-        if prior is None:
-            # provide as many "None"-priors as there are hyper-parameters
-            self.prior = [None]*len(argspec.defaults)
-        else:
-            # if list of priors is supplied, check length
-            if isinstance(prior, Iterable):
-                if not len(prior) == len(argspec.defaults):
-                    raise ConfigurationError('{} priors are defined for transition model "{}", but model contains {}'
-                                             'hyper-parameters.'
-                                             .format(len(prior), self.function.__name__, len(argspec.defaults)))
-            # if single prior is defined, pack it in a list
-            else:
-                self.prior = [prior]
+        pass
 
     def __str__(self):
-        return 'Deterministic model ({})'.format(self.function.__name__)
+        pass
 
     def computeForwardPrior(self, posterior, t):
-        """
-        Compute new prior from old posterior (moving forwards in time).
-
-        Args:
-            posterior(ndarray): Parameter distribution from current time step
-            t(int, float): time stamp (integer time index by default)
-
-        Returns:
-            ndarray: Prior parameter distribution for subsequent time step
-        """
         pass
 
     def computeBackwardPrior(self, posterior, t):
-        # determine grid axis along which to shift the distribution
         pass
-
 
 class CombinedTransitionModel(TransitionModel):
     """
@@ -461,36 +258,18 @@ class CombinedTransitionModel(TransitionModel):
     Args:
         *args: Sequence of transition models
     """
-    def __init__(self, *args):
-        self.study = None
-        self.latticeConstant = None
-        self.models = args
-        self.tOffset = 0  # is set to the time of the last Breakpoint by SerialTransition model
 
-        # check if any sub-model is a break-point and raise error if so
-        if np.any([str(arg) == 'Break-point' for arg in args]):
-            raise ConfigurationError('The "BreakPoint" transition model can only be used with the '
-                                     '"SerialTransitionModel" class.')
+    def __init__(self, *args):
+        pass
 
     def __str__(self):
-        return 'Combined transition model'
+        pass
 
     def computeForwardPrior(self, posterior, t):
-        """
-        Compute new prior from old posterior (moving forwards in time).
-
-        Args:
-            posterior(ndarray): Parameter distribution from current time step
-            t(int): integer time step
-
-        Returns:
-            ndarray: Prior parameter distribution for subsequent time step
-        """
         pass
 
     def computeBackwardPrior(self, posterior, t):
         pass
-
 
 class SerialTransitionModel(TransitionModel):
     """
@@ -517,107 +296,24 @@ class SerialTransitionModel(TransitionModel):
     process until 't_2' (time step 100). Finally, we assume Gaussian parameter fluctuations for parameter 'x' until the
     last time step. Note that models and time steps do not necessarily have to be passed in an alternating way.
     """
+
     def __init__(self, *args):
-        self.study = None
-        self.latticeConstant = None
-
-        # determine time steps of structural breaks and other sub-models
-        self.hyperParameterNames = []
-        self.hyperParameterValues = []
-        self.prior = []
-        self.models = []
-        self.changePointMask = []
-        for arg in args:
-            if str(arg) == 'Break-point':
-                self.hyperParameterNames.append(arg.name)
-                self.prior.append(arg.prior)
-
-                # exclude 'all' case, conversion to list is needed to avoid future warning about element-wise comparison
-                if isinstance(arg.value, str) and arg.value == 'all':  # 'all' is passed without type change
-                    self.hyperParameterValues.append(arg.value)
-                elif isinstance(arg.value, Iterable):  # convert list/tuple in numpy array
-                    self.hyperParameterValues.append(np.array(arg.value))
-                else:  # single values are passed without type change
-                    self.hyperParameterValues.append(arg.value)
-                self.changePointMask.append(0)
-            elif str(arg) == 'Change-point':
-                name = arg.hyperParameterNames[0]
-                value = arg.hyperParameterValues[0]
-                self.hyperParameterNames.append(name)
-                self.prior.append(arg.prior)
-
-                # exclude 'all' case, conversion to list is needed to avoid future warning about element-wise comparison
-                if isinstance(value, str) and value == 'all':  # 'all' is passed without type change
-                    self.hyperParameterValues.append(value)
-                elif isinstance(value, Iterable):  # convert list/tuple in numpy array
-                    self.hyperParameterValues.append(np.array(value))
-                else:  # single values are passed without type change
-                    self.hyperParameterValues.append(value)
-                self.changePointMask.append(1)
-            else:  # sub-model
-                self.models.append(arg)
-
-        self.changePointMask = np.array(self.changePointMask).astype(bool)
-
-        # check: break times have to be passed in monotonically increasing order
-        # since multiple values can be passed for one break-point at init, we check first values only
-        firstValues = []
-        for v in self.hyperParameterValues:
-            if isinstance(v, str) and v == 'all':
-                firstValues.append(v)
-            elif isinstance(v, Iterable):
-                firstValues.append(v[0])
-            else:
-                firstValues.append(v)
-
-        if not all(x < y if not ((isinstance(x, str) and x == 'all') or (isinstance(y, str) and y == 'all')) else True
-                   for x, y in zip(firstValues, firstValues[1:])):
-            raise ConfigurationError('Time steps for structural breaks and/or change-points have to be passed in '
-                                     'monotonically increasing order.')
-
-        # check: n models require n-1 break times
-        if not (len(self.models)-1 == len(self.hyperParameterValues)):
-            raise ConfigurationError('Wrong number of structural breaks/change-points and models. For n models, n-1 '
-                                     'structural breaks/change-points are required.')
+        pass
 
     def __str__(self):
-        return 'Serial transition model'
+        pass
 
     def computeForwardPrior(self, posterior, t):
-        """
-        Compute new prior from old posterior (moving forwards in time).
-
-        Args:
-            posterior(ndarray): Parameter distribution from current time step
-            t(int): integer time step
-
-        Returns:
-            ndarray: Prior parameter distribution for subsequent time step
-        """
         pass
 
     def computeBackwardPrior(self, posterior, t):
-        # the index of the model to choose at time t is given by the number of break times <= t
         pass
 
     def _forwardChangePointCheck(self, posterior, t):
-        """
-        This function checks if a change-point is set to the current time step and replaces the posterior with the prior
-        distribution, just like the change-point transition model. This allows to use change-points in serial transition
-        models.
-
-        Args:
-            posterior(ndarray): Parameter distribution from current time step
-            t(int): integer time step
-
-        Returns:
-            ndarray: Prior parameter distribution for subsequent time step
-        """
         pass
 
     def _backwardChangePointCheck(self, posterior, t):
         pass
-
 
 class BreakPoint(TransitionModel):
     """
@@ -629,58 +325,26 @@ class BreakPoint(TransitionModel):
         prior: hyper-prior distribution that may be passed as a(lambda) function, as a SymPy random variable, or
             directly as a Numpy array with probability values for each hyper-parameter value
     """
-    def __init__(self, name='tBreak', value=None, prior=None):
-        if isinstance(value, (list, tuple)):
-            value = np.array(value)
 
-        self.name = name
-        self.value = value
-        self.prior = prior
+    def __init__(self, name='tBreak', value=None, prior=None):
+        pass
 
     def __str__(self):
-        return 'Break-point'
-
+        pass
 
 class BivariateRandomWalk(TransitionModel):
     """
     Correlated Gaussian parameter fluctuations. This model assumes that parameter changes follow a bivariate Gaussian
     distribution.
     """
-    def __init__(self, name1='sigma1', value1=None,
-                 name2='sigma2', value2=None,
-                 name3='rho', value3=None,
-                 prior=(None, None, None)):
 
-        if isinstance(value1, (list, tuple)):
-            value1 = np.array(value1)
-        if isinstance(value2, (list, tuple)):
-            value2 = np.array(value2)
-        if isinstance(value3, (list, tuple)):
-            value2 = np.array(value3)
-
-        self.study = None
-        self.latticeConstant = None
-        self.hyperParameterNames = [name1, name2, name3]
-        self.hyperParameterValues = [value1, value2, value3]
-        self.prior = prior
-        self.kernel = None
-        self.kernelParameters = None
-        self.tOffset = 0  # is set to the time of the last Breakpoint by SerialTransition model
+    def __init__(self, name1='sigma1', value1=None, name2='sigma2', value2=None, name3='rho', value3=None, prior=(None, None, None)):
+        pass
 
     def __str__(self):
-        return 'Bivariate random walk'
+        pass
 
     def computeForwardPrior(self, posterior, t):
-        """
-        Compute new prior from old posterior (moving forwards in time).
-
-        Args:
-            posterior(ndarray): Parameter distribution from current time step
-            t(int): integer time step
-
-        Returns:
-            ndarray: Prior parameter distribution for subsequent time step
-        """
         pass
 
     def computeBackwardPrior(self, posterior, t):

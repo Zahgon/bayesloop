@@ -1,27 +1,26 @@
-#!/usr/bin/env python
 """
 Observation models refer to likelihood functions, describing the probability (density) of a measurement at a certain
 time step, given the time-varying parameter values and past measurements. Observation models thus represent the low-
 level model in a bayesloop study, as compared to transition models that represent the high-level models and specify
 how the time-varying parameter change over time.
 """
-
 from __future__ import division, print_function
-import numpy as np
-import sympy.abc as abc
-from sympy import lambdify
-from sympy.stats import density
-from .jeffreys import getJeffreysPrior
-from scipy.special import iv, factorial
-from .exceptions import ConfigurationError, PostProcessingError
-from .helper import cint, oint, freeSymbols
-import warnings
-
+try:
+    import numpy as np
+    import sympy.abc as abc
+    from sympy import lambdify
+    from sympy.stats import density
+    from .jeffreys import getJeffreysPrior
+    from scipy.special import iv, factorial
+    from .exceptions import ConfigurationError, PostProcessingError
+    from .helper import cint, oint, freeSymbols
+    import warnings
+except Exception:
+    pass
 try:
     from inspect import getargspec
 except ImportError:
     from inspect import getfullargspec as getargspec
-
 
 class ObservationModel:
     """
@@ -30,22 +29,10 @@ class ObservationModel:
     """
 
     def __str__(self):
-        return self.name
-
-    def processedPdf(self, grid, dataSegment):
-        """
-        This method is called by the fit-method of the Study class (and the step method of the OnlineStudy class) and
-        processes multidimensional data and missing data and passes it to the pdf-method of the child class.
-
-        Args:
-            grid(list): Discrete parameter grid
-            dataSegment(ndarray): Data segment from formatted data
-
-        Returns:
-            ndarray: Discretized pdf (with same shape as grid)
-        """
         pass
 
+    def processedPdf(self, grid, dataSegment):
+        pass
 
 class NumPy(ObservationModel):
     """
@@ -88,51 +75,12 @@ class NumPy(ObservationModel):
         L = bl.om.NumPy(likelihood, 'mu', bl.cint(-3, 3, 1000))
         S.setOM(L)
     """
+
     def __init__(self, function, *args, **kwargs):
-        # check if first argument is valid
-        if not hasattr(function, '__call__'):
-            raise ConfigurationError('Expected a function as the first argument of NumPy observation model')
-
-        self.function = function
-        self.name = function.__name__
-        self.segmentLength = 1  # all required data for one time step is bundled
-        self.multiplyLikelihoods = False  # no more than one observation per time step
-
-        # get specified parameter names/values
-        self.parameterNames = args[::2]
-        self.parameterValues = args[1::2]
-
-        # check if number of specified parameters matches number of arguments of function (-1 for data)
-        nArgs = len(getargspec(self.function).args)
-        if not len(self.parameterNames) == nArgs-1:
-            raise ConfigurationError('Supplied function has {} parameters, observation model has {}'
-                                     .format(nArgs-1, len(self.parameterNames)))
-
-        # check if first argument of supplied function is called 'data'
-        if not getargspec(self.function).args[0] == 'data':
-            raise ConfigurationError('First argument of supplied function must be called "data"')
-
-        # check for unknown keyword-arguments
-        for key in kwargs.keys():
-            if key not in ['prior']:
-                raise TypeError("__init__() got an unexpected keyword argument '{}'".format(key))
-
-        # get allowed keyword-arguments
-        self.prior = kwargs.get('prior', None)
-
-    def pdf(self, grid, dataSegment):
-        """
-        Probability density function of custom models
-
-        Args:
-            grid(list): Parameter grid for discrete parameter values
-            dataSegment(ndarray): Data segment from formatted data
-
-        Returns:
-            ndarray: Discretized pdf (with same shape as grid)
-        """
         pass
 
+    def pdf(self, grid, dataSegment):
+        pass
 
 class SciPy(ObservationModel):
     """
@@ -166,88 +114,12 @@ class SciPy(ObservationModel):
     to be set, they have to be added to the fixedParameters dictionary in bayesloop to be treated as a constant.
     Using SciPy.stats distributions, bayesloop uses a flat prior by default.
     """
+
     def __init__(self, rv, *args, **kwargs):
-        # def __init__(self, rv, valueDict={}, prior=None, fixedParameters={}):
-        # check if first argument is valid
-        try:
-            self.module = rv.__module__.split('.')
-            assert self.module[0] == 'scipy'
-            assert self.module[1] == 'stats'
-        except:
-            raise ConfigurationError('SciPy observation model must contain SciPy probability distribution')
-
-        self.rv = rv
-        self.name = rv.name  # scipy.stats name is used
-
-        # get specified parameter names/values
-        if len(args) == 1 and isinstance(args[0], dict):
-            warnings.warn(
-                "Using a dictionary to define parameter names/values is deprecated and will be removed in a "
-                "future version. Pass parameter names and values as successive arguments.",
-                DeprecationWarning)
-            valueDict = args[0]
-            self.parameterNames = list(valueDict.keys())
-            self.parameterValues = list(valueDict.values())
-        else:
-            self.parameterNames = args[::2]
-            self.parameterValues = args[1::2]
-
-        # check for unknown keyword-arguments
-        for key in kwargs.keys():
-            if key not in ['prior', 'fixedParameters']:
-                raise TypeError("__init__() got an unexpected keyword argument '{}'".format(key))
-
-        # get allowed keyword-arguments
-        self.prior = kwargs.get('prior', None)
-        self.fixedParameterDict = kwargs.get('fixedParameters', {})
-
-        self.segmentLength = 1  # currently only independent observations are supported by Custom class
-        self.multiplyLikelihoods = True
-
-        # check whether random variable is a continuous variable
-        if "pdf" in dir(self.rv):
-            self.isContinuous = True
-        else:
-            self.isContinuous = False
-
-        # list of all possible parameters is stored in 'shapes'
-        if rv.shapes is None:  # for some distributions, shapes is set to None (e.g. normal distribution)
-            shapes = []
-        else:
-            shapes = rv.shapes.split(', ')
-
-        shapes.append('loc')
-        if self.isContinuous:
-            shapes.append('scale')  # scale parameter is only available for continuous variables
-
-        # list of free parameters
-        rvNames = [param for param in shapes if not (param in self.fixedParameterDict)]
-
-        # if no parameters are provided, take all free parameters and assign "None" as values
-        if len(self.parameterNames) == 0:
-            self.parameterNames = rvNames
-            self.parameterValues = [None] * len(rvNames)
-
-        # check if free parameters from SymPy RV match supplied parameter names
-        diff = set(self.parameterNames).difference(set(rvNames))
-        if len(diff) > 0:
-            raise ConfigurationError(
-                'The following parameter names from the observation model do not match the parameter names '
-                'of the SciPy distribution: {} (options: {})'.format(list(diff), rvNames))
-
-    def pdf(self, grid, dataSegment):
-        """
-        Probability density function of custom scipy.stats models
-
-        Args:
-            grid(list): Parameter grid for discrete rate values
-            dataSegment(ndarray): Data segment from formatted data
-
-        Returns:
-            ndarray: Discretized pdf (with same shape as grid)
-        """
         pass
 
+    def pdf(self, grid, dataSegment):
+        pass
 
 class SymPy(ObservationModel):
     """
@@ -285,91 +157,12 @@ class SymPy(ObservationModel):
     observation model, bayesloop tries to determine the corresponding Jeffreys prior. This behavior can be turned
     off by setting the keyword-argument 'determineJeffreysPrior=False'.
     """
+
     def __init__(self, rv, *args, **kwargs):
-        # check if first argument is valid
-        try:
-            self.module = rv.__module__.split('.')
-            assert self.module[0] == 'sympy'
-            assert self.module[1] == 'stats'
-        except:
-            raise ConfigurationError('SymPy observation model must contain SymPy random variable.')
-        
-        self.name = str(rv)  # user-defined name for random variable is used
-
-        # get specified parameter names/values
-        if len(args) == 1 and isinstance(args[0], dict):
-            warnings.warn("Using a dictionary to define parameter names/values is deprecated and will be removed in a "
-                          "future version. Pass parameter names and values as successive arguments.",
-                          DeprecationWarning)
-            valueDict = args[0]
-            self.parameterNames = valueDict.keys()
-            self.parameterValues = valueDict.values()
-        else:
-            self.parameterNames = args[::2]
-            self.parameterValues = args[1::2]
-
-        rvParams = freeSymbols(rv)
-        rvNames = [str(p) for p in rvParams]
-
-        # if no parameters are provided, take the ones from the random variables and assign "None" as values
-        if len(self.parameterNames) == 0:
-            self.parameterNames = rvNames
-            self.parameterValues = [None]*len(rvNames)
-
-        # check if free parameters from SymPy RV match supplied parameter names
-        diff = set(self.parameterNames).difference(set(rvNames))
-        if len(diff) > 0:
-            raise ConfigurationError('The following parameter names from the observation model do not match the names '
-                                     'of SymPy random variables: {}'.format(list(diff)))
-
-        # order of rvParams seems to be random, so we need to adjust it to self.parameterNames
-        rvParamsSorted = [rvParams[rvNames.index(name)] for name in self.parameterNames]
-
-        # check for unknown keyword-arguments
-        for key in kwargs.keys():
-            if key not in ['prior', 'determineJeffreysPrior']:
-                raise TypeError("__init__() got an unexpected keyword argument '{}'".format(key))
-
-        # get allowed keyword-arguments
-        self.prior = kwargs.get('prior', None)
-        determineJeffreysPrior = kwargs.get('determineJeffreysPrior', True)
-
-        self.segmentLength = 1  # currently only independent observations are supported by Custom class
-        self.multiplyLikelihoods = True
-
-        # determine Jeffreys prior
-        if self.prior is None:
-            if determineJeffreysPrior:
-                try:
-                    print('    + Trying to determine Jeffreys prior. This might take a moment...')
-                    symPrior, self.prior = getJeffreysPrior(self.rv)
-                    print('    + Successfully determined Jeffreys prior: {}. Will use corresponding lambda function.'
-                          .format(symPrior))
-                except:
-                    print('    ! WARNING: Failed to determine Jeffreys prior. Will use flat prior instead.')
-                    self.prior = None
-            else:
-                self.prior = None
-
-        # provide lambda function for probability density
-        x = abc.x
-        symDensity = density(rv)(x)
-        self.density = lambdify([x]+rvParamsSorted, symDensity,
-                                modules=['numpy', {'factorial': factorial, 'besseli': iv}])
-
-    def pdf(self, grid, dataSegment):
-        """
-        Probability density function of custom sympy.stats models
-
-        Args:
-            grid(list): Parameter grid for discrete rate values
-            dataSegment(ndarray): Data segment from formatted data
-
-        Returns:
-            ndarray: Discretized pdf (with same shape as grid)
-        """
         pass
 
+    def pdf(self, grid, dataSegment):
+        pass
 
 class Bernoulli(ObservationModel):
     """
@@ -385,50 +178,16 @@ class Bernoulli(ObservationModel):
     """
 
     def __init__(self, name='p', value=None, prior='Jeffreys'):
-        self.name = 'Bernoulli'
-        self.segmentLength = 1  # number of measurements in one data segment
-        self.parameterNames = [name]
-        self.parameterValues = [value]
-        self.multiplyLikelihoods = True
-
-        if isinstance(prior, str) and prior == 'Jeffreys':
-            self.prior = self.jeffreys  # default: Jeffreys prior
-        else:
-            self.prior = prior
+        pass
 
     def pdf(self, grid, dataSegment):
-        """
-        Probability density function of the Bernoulli model
-
-        Args:
-            grid(list): Parameter grid for discrete values of the parameter p
-            dataSegment(ndarray): Data segment from formatted data (in this case a single number of events)
-
-        Returns:
-            ndarray: Discretized Bernoulli pdf (with same shape as grid)
-        """
         pass
 
     def estimateParameterValues(self, name, rawData):
-        """
-        Returns appropriate boundaries based on the imported data. Is called in case fit method is called and no
-        boundaries are defined.
-
-        Args:
-            name(str): name of a parameter of the observation model
-            rawData(ndarray): observed data points that may be used to determine appropriate parameter boundaries
-
-        Returns:
-            list: Regularly spaced parameter values for the specified parameter.
-        """
         pass
 
     def jeffreys(self, x):
-        """
-        Jeffreys prior for Bernoulli model.
-        """
         pass
-
 
 class Poisson(ObservationModel):
     """
@@ -442,51 +201,18 @@ class Poisson(ObservationModel):
         prior: custom prior distribution that may be passed as a Numpy array that has tha same shape as the parameter
             grid, as a(lambda) function or as a (list of) SymPy random variable(s)
     """
-    def __init__(self, name='lambda', value=None, prior='Jeffreys'):
-        self.name = 'Poisson'
-        self.segmentLength = 1  # number of measurements in one data segment
-        self.parameterNames = [name]
-        self.parameterValues = [value]
-        self.multiplyLikelihoods = True
 
-        if isinstance(prior, str) and prior == 'Jeffreys':
-            self.prior = self.jeffreys  # default: Jeffreys prior
-        else:
-            self.prior = prior
+    def __init__(self, name='lambda', value=None, prior='Jeffreys'):
+        pass
 
     def pdf(self, grid, dataSegment):
-        """
-        Probability density function of the Poisson model
-
-        Args:
-            grid(list): Parameter grid for discrete rate (lambda) values
-            dataSegment(ndarray): Data segment from formatted data (in this case a single number of events)
-
-        Returns:
-            ndarray: Discretized Poisson pdf (with same shape as grid)
-        """
         pass
 
     def estimateParameterValues(self, name, rawData):
-        """
-        Returns appropriate boundaries based on the imported data. Is called in case fit method is called and no
-        boundaries are defined.
-
-        Args:
-            name(str): name of a parameter of the observation model
-            rawData(ndarray): observed data points that may be used to determine appropriate parameter boundaries
-
-        Returns:
-            list: parameter boundaries.
-        """
         pass
 
     def jeffreys(self, x):
-        """
-        Jeffreys prior for Poisson model.
-        """
         pass
-
 
 class Gaussian(ObservationModel):
     """
@@ -503,50 +229,16 @@ class Gaussian(ObservationModel):
     """
 
     def __init__(self, name1='mean', value1=None, name2='std', value2=None, prior='Jeffreys'):
-        self.name = 'Gaussian observations'
-        self.segmentLength = 1  # number of measurements in one data segment
-        self.parameterNames = [name1, name2]
-        self.parameterValues = [value1, value2]
-        self.multiplyLikelihoods = True
-
-        if isinstance(prior, str) and prior == 'Jeffreys':
-            self.prior = self.jeffreys  # default: Jeffreys prior
-        else:
-            self.prior = prior
+        pass
 
     def pdf(self, grid, dataSegment):
-        """
-        Probability density function of the Gaussian model.
-
-        Args:
-            grid(list): Parameter grid for discrete values of mean and standard deviation
-            dataSegment(ndarray): Data segment from formatted data (containing a single measurement)
-
-        Returns:
-            ndarray: Discretized Normal pdf (with same shape as grid).
-        """
         pass
 
     def estimateParameterValues(self, name, rawData):
-        """
-        Returns appropriate boundaries based on the imported data. Is called in case fit method is called and no
-        boundaries are defined.
-
-        Args:
-            name(str): name of a parameter of the observation model
-            rawData(ndarray): observed data points that may be used to determine appropriate parameter boundaries
-
-        Returns:
-            list: parameter boundaries.
-        """
         pass
 
     def jeffreys(self, mu, sigma):
-        """
-        Jeffreys prior for Gaussian model.
-        """
         pass
-
 
 class Laplace(ObservationModel):
     """
@@ -563,50 +255,16 @@ class Laplace(ObservationModel):
     """
 
     def __init__(self, name1='mean', value1=None, name2='scale', value2=None, prior='Jeffreys'):
-        self.name = 'Laplace observations'
-        self.segmentLength = 1  # number of measurements in one data segment
-        self.parameterNames = [name1, name2]
-        self.parameterValues = [value1, value2]
-        self.multiplyLikelihoods = True
-
-        if isinstance(prior, str) and prior == 'Jeffreys':
-            self.prior = self.jeffreys  # default: Jeffreys prior
-        else:
-            self.prior = prior
+        pass
 
     def pdf(self, grid, dataSegment):
-        """
-        Probability density function of the Laplace model.
-
-        Args:
-            grid(list): Parameter grid for discrete values of mean and scale
-            dataSegment(ndarray): Data segment from formatted data (containing a single measurement)
-
-        Returns:
-            ndarray: Discretized Normal pdf (with same shape as grid).
-        """
         pass
 
     def estimateParameterValues(self, name, rawData):
-        """
-        Returns appropriate boundaries based on the imported data. Is called in case fit method is called and no
-        boundaries are defined.
-
-        Args:
-            name(str): name of a parameter of the observation model
-            rawData(ndarray): observed data points that may be used to determine appropriate parameter boundaries
-
-        Returns:
-            list: parameter boundaries.
-        """
         pass
 
     def jeffreys(self, mu, scale):
-        """
-        Jeffreys prior for the Laplace model.
-        """
         pass
-
 
 class GaussianMean(ObservationModel):
     """
@@ -628,41 +286,13 @@ class GaussianMean(ObservationModel):
     """
 
     def __init__(self, name='mean', value=None, prior=None):
-        self.name = 'Gaussian mean model'
-        self.segmentLength = 1
-        self.parameterNames = [name]
-        self.parameterValues = [value]
-        self.multiplyLikelihoods = False
-        self.prior = prior  # default: flat prior
+        pass
 
     def pdf(self, grid, dataSegment):
-        """
-        Probability density function of the Gaussian mean model.
-
-        Args:
-            grid(list): Parameter grid for discrete values of the mean
-            dataSegment(ndarray): Data segment from formatted data (containing a tuple of observed mean value and the
-                given standard deviation)
-
-        Returns:
-            ndarray: Discretized Normal pdf (with same shape as grid).
-        """
         pass
 
     def estimateParameterValues(self, name, rawData):
-        """
-        Returns appropriate boundaries based on the imported data. Is called in case fit method is called and no
-        boundaries are defined.
-
-        Args:
-            name(str): name of a parameter of the observation model
-            rawData(ndarray): observed data points that may be used to determine appropriate parameter boundaries
-
-        Returns:
-            list: parameter boundaries.
-        """
         pass
-
 
 class WhiteNoise(ObservationModel):
     """
@@ -678,50 +308,16 @@ class WhiteNoise(ObservationModel):
     """
 
     def __init__(self, name='std', value=None, prior='Jeffreys'):
-        self.name = 'White noise process (Zero-mean Gaussian)'
-        self.segmentLength = 1  # number of measurements in one data segment
-        self.parameterNames = [name]
-        self.parameterValues = [value]
-        self.multiplyLikelihoods = True
-
-        if isinstance(prior, str) and prior == 'Jeffreys':
-            self.prior = self.jeffreys  # default: Jeffreys prior
-        else:
-            self.prior = prior
+        pass
 
     def pdf(self, grid, dataSegment):
-        """
-        Probability density function of the white noise process.
-
-        Args:
-            grid(list): Parameter grid for discrete values of noise amplitude
-            dataSegment(ndarray): Data segment from formatted data (containing a single measurement)
-
-        Returns:
-            ndarray: Discretized pdf (with same shape as grid).
-        """
         pass
 
     def estimateParameterValues(self, name, rawData):
-        """
-        Returns appropriate boundaries based on the imported data. Is called in case fit method is called and no
-        boundaries are defined.
-
-        Args:
-            name(str): name of a parameter of the observation model
-            rawData(ndarray): observed data points that may be used to determine appropriate parameter boundaries
-
-        Returns:
-            list: parameter boundaries.
-        """
         pass
 
     def jeffreys(self, sigma):
-        """
-        Jeffreys prior for Gaussian model.
-        """
         pass
-
 
 class AR1(ObservationModel):
     """
@@ -740,40 +336,13 @@ class AR1(ObservationModel):
     """
 
     def __init__(self, name1='correlation coefficient', value1=None, name2='noise amplitude', value2=None, prior=None):
-        self.name = 'Autoregressive process of first order (AR1)'
-        self.segmentLength = 2  # number of measurements in one data segment
-        self.parameterNames = [name1, name2]
-        self.parameterValues = [value1, value2]
-        self.prior = prior  # default: flat prior
-        self.multiplyLikelihoods = True
+        pass
 
     def pdf(self, grid, dataSegment):
-        """
-        Probability density function of the Auto-regressive process of first order
-
-        Args:
-            grid(list): Parameter grid for discrete values of the correlation coefficient and noise amplitude
-            dataSegment(ndarray): Data segment from formatted data (in this case a pair of measurements)
-
-        Returns:
-            ndarray: Discretized pdf (for data point d_t, given d_(t-1) and parameters).
-        """
         pass
 
     def estimateParameterValues(self, name, rawData):
-        """
-        Returns estimated boundaries based on the imported data. Is called in case fit method is called and no
-        boundaries are defined.
-
-        Args:
-            name(str): name of a parameter of the observation model
-            rawData(ndarray): observed data points that may be used to determine appropriate parameter boundaries
-
-        Returns:
-            list: parameter boundaries.
-        """
         pass
-
 
 class ScaledAR1(ObservationModel):
     """
@@ -792,38 +361,11 @@ class ScaledAR1(ObservationModel):
             grid, as a(lambda) function or as a (list of) SymPy random variable(s)
     """
 
-    def __init__(self, name1='correlation coefficient', value1=None, name2='standard deviation', value2=None,
-                 prior=None):
-        self.name = 'Scaled autoregressive process of first order (AR1)'
-        self.segmentLength = 2  # number of measurements in one data segment
-        self.parameterNames = [name1, name2]
-        self.parameterValues = [value1, value2]
-        self.prior = prior  # default: flat prior
-        self.multiplyLikelihoods = True
+    def __init__(self, name1='correlation coefficient', value1=None, name2='standard deviation', value2=None, prior=None):
+        pass
 
     def pdf(self, grid, dataSegment):
-        """
-        Probability density function of the Auto-regressive process of first order
-
-        Args:
-            grid(list): Parameter grid for discerete values of the correlation coefficient and standard deviation
-            dataSegment(ndarray): Data segment from formatted data (in this case a pair of measurements)
-
-        Returns:
-            ndarray: Discretized pdf (for data point d_t, given d_(t-1) and parameters).
-        """
         pass
 
     def estimateParameterValues(self, name, rawData):
-        """
-        Returns estimated boundaries based on the imported data. Is called in case fit method is called and no
-        boundaries are defined.
-
-        Args:
-            name(str): name of a parameter of the observation model
-            rawData(ndarray): observed data points that may be used to determine appropriate parameter boundaries
-
-        Returns:
-            list: parameter boundaries.
-        """
         pass
