@@ -60,3 +60,6 @@ target/
 # IDE stuff
 .idea/
 .vscode
+
+.aider*
+logs/
